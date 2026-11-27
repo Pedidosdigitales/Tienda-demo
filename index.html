@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catálogo Digital - Pedidos WhatsApp</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #f4f6f8; color: #1e293b; padding-bottom: 110px; }
+    header { background: #0f172a; color: #fff; padding: 20px 16px; text-align: center; position: sticky; top: 0; z-index: 10; }
+    header h1 { font-size: 1.3rem; margin-bottom: 4px; }
+    header p { font-size: 0.85rem; color: #94a3b8; }
+    .container { max-width: 600px; margin: 16px auto; padding: 0 14px; }
+    .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .info h3 { font-size: 1rem; margin-bottom: 4px; }
+    .info p { font-size: 0.82rem; color: #64748b; margin-bottom: 6px; }
+    .price { font-weight: 700; color: #16a34a; font-size: 1rem; }
+    .controls { display: flex; align-items: center; gap: 10px; }
+    .btn-qty { width: 32px; height: 32px; border: none; border-radius: 8px; background: #e2e8f0; font-size: 1.1rem; font-weight: bold; cursor: pointer; }
+    .btn-qty.add { background: #0f172a; color: #fff; }
+    .qty { font-weight: 700; min-width: 18px; text-align: center; }
+    .customer-box { background: #fff; border-radius: 12px; padding: 14px; margin-top: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .customer-box h4 { margin-bottom: 10px; font-size: 0.95rem; }
+    .customer-box input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; }
+    .checkout-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 12px 16px; box-shadow: 0 -2px 10px rgba(0,0,0,0.08); display: flex; justify-content: space-between; align-items: center; z-index: 20; }
+    .total-text { font-size: 0.85rem; color: #64748b; }
+    .total-amount { font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+    .btn-wa { background: #25d366; color: #fff; border: none; padding: 12px 18px; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+    .btn-wa:disabled { background: #94a3b8; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1 id="store-title">Tienda Demo Pucallpa</h1>
+    <p id="store-sub">Elige tus productos y envía tu pedido directo a WhatsApp</p>
+  </header>
+
+  <div class="container">
+    <div id="product-list"></div>
+
+    <div class="customer-box">
+      <h4>Datos para tu pedido</h4>
+      <input type="text" id="client-name" placeholder="Tu nombre">
+      <input type="text" id="client-address" placeholder="Dirección de entrega o recojo en tienda">
+    </div>
+  </div>
+
+  <div class="checkout-bar">
+    <div>
+      <div class="total-text">Total a pagar</div>
+      <div class="total-amount" id="total-display">S/ 0.00</div>
+    </div>
+    <button class="btn-wa" id="btn-send" onclick="sendWhatsApp()" disabled>Pedir por WhatsApp</button>
+  </div>
+
+  <script>
+    // === CONFIGURACIÓN DE LA TIENDA (EDITA SOLO ESTA PARTE) ===
+    const CONFIG = {
+      nombreTienda: "Tienda Demo Pucallpa",
+      subtitulo: "Pedidos rápidos por delivery o recojo",
+      telefonoWhatsApp: "51999999999", // 51 + número de 9 dígitos sin espacios
+      productos: [
+        { id: 1, nombre: "Producto Ejemplo 1", desc: "Descripción breve o presentación", precio: 15.00 },
+        { id: 2, nombre: "Producto Ejemplo 2", desc: "Descripción breve o talla/color", precio: 28.50 },
+        { id: 3, nombre: "Producto Ejemplo 3", desc: "Combo o promoción especial", precio: 45.00 }
+      ]
+    };
+    // =========================================================
+
+    document.getElementById("store-title").innerText = CONFIG.nombreTienda;
+    document.getElementById("store-sub").innerText = CONFIG.subtitulo;
+
+    const cart = {};
+
+    function renderProducts() {
+      const list = document.getElementById("product-list");
+      list.innerHTML = "";
+      CONFIG.productos.forEach(p => {
+        const qty = cart[p.id] || 0;
+        list.innerHTML += `
+          <div class="card">
+            <div class="info">
+              <h3>${p.nombre}</h3>
+              <p>${p.desc}</p>
+              <div class="price">S/ ${p.precio.toFixed(2)}</div>
+            </div>
+            <div class="controls">
+              <button class="btn-qty" onclick="updateQty(${p.id}, -1)">-</button>
+              <span class="qty">${qty}</span>
+              <button class="btn-qty add" onclick="updateQty(${p.id}, 1)">+</button>
+            </div>
+          </div>
+        `;
+      });
+      updateTotal();
+    }
+
+    function updateQty(id, delta) {
+      cart[id] = Math.max(0, (cart[id] || 0) + delta);
+      renderProducts();
+    }
+
+    function updateTotal() {
+      let total = 0;
+      CONFIG.productos.forEach(p => {
+        total += (cart[p.id] || 0) * p.precio;
+      });
+      document.getElementById("total-display").innerText = `S/ ${total.toFixed(2)}`;
+      document.getElementById("btn-send").disabled = total === 0;
+    }
+
+    function sendWhatsApp() {
+      const name = document.getElementById("client-name").value.trim() || "Cliente";
+      const address = document.getElementById("client-address").value.trim() || "No especificada";
+      let msg = `Hola *${CONFIG.nombreTienda}*, quiero hacer el siguiente pedido:\n\n`;
+      let total = 0;
+
+      CONFIG.productos.forEach(p => {
+        const qty = cart[p.id] || 0;
+        if (qty > 0) {
+          const sub = qty * p.precio;
+          total += sub;
+          msg += `• ${qty}x ${p.nombre} - S/ ${sub.toFixed(2)}\n`;
+        }
+      });
+
+      msg += `\n*Total: S/ ${total.toFixed(2)}*\n`;
+      msg += `*Cliente:* ${name}\n`;
+      msg += `*Entrega:* ${address}`;
+
+      const url = `https://wa.me/${CONFIG.telefonoWhatsApp}?text=${encodeURIComponent(msg)}`;
+      window.open(url, "_blank");
+    }
+
+    renderProducts();
+  </script>
+</body>
+</html>
